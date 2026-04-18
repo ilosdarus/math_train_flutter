@@ -75,13 +75,17 @@ class DailyTasksScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        task.title,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: isCompleted ? Colors.green : Colors.black87,
-                          decoration: isCompleted ? TextDecoration.lineThrough : null,
+                      RichText(
+                        text: TextSpan(
+                          text: task.title,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: isCompleted ? Colors.green : Colors.black87,
+                            decoration: isCompleted ? TextDecoration.lineThrough : null,
+                            decorationColor: isCompleted ? Colors.green : Colors.black87,
+                            decorationThickness: 2,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -124,41 +128,46 @@ class DailyTasksScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Stack(
-              children: [
-                Container(
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[200],
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 500),
-                  height: 20,
-                  width: MediaQuery.of(context).size.width * 0.75 * progress.clamp(0.0, 1.0),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isCompleted
-                          ? [Colors.green, Colors.greenAccent]
-                          : [Colors.orange, Colors.orangeAccent],
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                Positioned.fill(
-                  child: Center(
-                    child: Text(
-                      '${task.current}/${task.target}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: progress > 0.5 ? Colors.white : Colors.black54,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final progressWidth = constraints.maxWidth * progress.clamp(0.0, 1.0);
+                return Stack(
+                  children: [
+                    Container(
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[200],
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                  ),
-                ),
-              ],
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 500),
+                      height: 20,
+                      width: progressWidth,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isCompleted
+                              ? [Colors.green, Colors.greenAccent]
+                              : [Colors.orange, Colors.orangeAccent],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Center(
+                        child: Text(
+                          '${task.current}/${task.target}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: progress > 0.5 ? Colors.white : Colors.black54,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ),

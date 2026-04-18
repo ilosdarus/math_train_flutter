@@ -498,69 +498,105 @@ class GameProvider extends ChangeNotifier {
   double _calculate24(String expression) {
     try {
       final sanitized = expression.replaceAll('×', '*').replaceAll('÷', '/');
-      
-      final result = _evaluateSimpleExpression(sanitized);
+      final result = _evaluateExpression(sanitized);
       return result;
     } catch (e) {
       return 0;
     }
   }
 
-  double _evaluateSimpleExpression(String expr) {
+  double _evaluateExpression(String expr) {
     try {
-      expr = expr.replaceAll('(', '').replaceAll(')', '');
+      final values = <double>[];
+      final operators = <String>[];
+      int i = 0;
       
-      final parts = _splitIntoParts(expr);
-      
-      double result = double.parse(parts[0]);
-      for (int i = 1; i < parts.length - 1; i += 2) {
-        final op = parts[i];
-        final num = double.parse(parts[i + 1]);
+      while (i < expr.length) {
+        final char = expr[i];
         
-        switch (op) {
-          case '+':
-            result += num;
-            break;
-          case '-':
-            result -= num;
-            break;
-          case '*':
-            result *= num;
-            break;
-          case '/':
-            if (num == 0) return 0;
-            result /= num;
-            break;
+        if (char == ' ') {
+          i++;
+          continue;
+        }
+        
+        if (char == '(') {
+          operators.add(char);
+          i++;
+        } else if (RegExp(r'\d').hasMatch(char)) {
+          String numStr = '';
+          while (i < expr.length && RegExp(r'\d').hasMatch(expr[i])) {
+            numStr += expr[i];
+            i++;
+          }
+          values.add(double.parse(numStr));
+        } else if (char == ')') {
+          while (operators.isNotEmpty && operators.last != '(') {
+            _applyOperator(values, operators);
+          }
+          if (operators.isNotEmpty) {
+            operators.removeLast();
+          }
+          i++;
+        } else if (['+', '-', '*', '/'].contains(char)) {
+          while (operators.isNotEmpty && 
+                 operators.last != '(' && 
+                 _hasHigherPrecedence(operators.last, char)) {
+            _applyOperator(values, operators);
+          }
+          operators.add(char);
+          i++;
+        } else {
+          i++;
         }
       }
       
-      return result;
+      while (operators.isNotEmpty) {
+        _applyOperator(values, operators);
+      }
+      
+      return values.isNotEmpty ? values.last : 0;
     } catch (e) {
       return 0;
     }
   }
 
-  List<String> _splitIntoParts(String expr) {
-    final parts = <String>[];
-    String current = '';
+  bool _hasHigherPrecedence(String op1, String op2) {
+    if ((op1 == '*' || op1 == '/') && (op2 == '+' || op2 == '-')) {
+      return true;
+    }
+    if ((op1 == '*' || op1 == '/') && (op2 == '*' || op2 == '/')) {
+      return true;
+    }
+    if ((op1 == '+' || op1 == '-') && (op2 == '+' || op2 == '-')) {
+      return true;
+    }
+    return false;
+  }
+
+  void _applyOperator(List<double> values, List<String> operators) {
+    if (values.length < 2 || operators.isEmpty) return;
     
-    for (int i = 0; i < expr.length; i++) {
-      final char = expr[i];
-      if (['+', '-', '*', '/'].contains(char)) {
-        if (current.isNotEmpty) {
-          parts.add(current);
-          current = '';
+    final b = values.removeLast();
+    final a = values.removeLast();
+    final op = operators.removeLast();
+    
+    switch (op) {
+      case '+':
+        values.add(a + b);
+        break;
+      case '-':
+        values.add(a - b);
+        break;
+      case '*':
+        values.add(a * b);
+        break;
+      case '/':
+        if (b == 0) {
+          values.add(0);
+        } else {
+          values.add(a / b);
         }
-        parts.add(char);
-      } else {
-        current += char;
-      }
+        break;
     }
-    
-    if (current.isNotEmpty) {
-      parts.add(current);
-    }
-    
-    return parts;
   }
 }
