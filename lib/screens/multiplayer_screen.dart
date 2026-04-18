@@ -53,6 +53,26 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
     });
   }
 
+  void _generatePlayer1Question() {
+    final gameProvider = Provider.of<GameProvider>(context, listen: false);
+    setState(() {
+      _player1Question = gameProvider.generateQuestion(Difficulty.easy100);
+      _player1Answered = false;
+      _player1SelectedAnswer = null;
+      _player1Waiting = false;
+    });
+  }
+
+  void _generatePlayer2Question() {
+    final gameProvider = Provider.of<GameProvider>(context, listen: false);
+    setState(() {
+      _player2Question = gameProvider.generateQuestion(Difficulty.easy100);
+      _player2Answered = false;
+      _player2SelectedAnswer = null;
+      _player2Waiting = false;
+    });
+  }
+
   void _player1SelectAnswer(int answer) {
     if (_player1Answered || _gameOver || _player1Waiting) return;
 
@@ -60,6 +80,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
       _player1SelectedAnswer = answer;
       _player1Answered = true;
       _player1Correct = answer == _player1Question.answer;
+      _player1Waiting = true;
     });
 
     if (_player1Correct) {
@@ -70,21 +91,9 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
       }
     }
 
-    setState(() {
-      _player1Waiting = true;
-    });
-
     Future.delayed(const Duration(milliseconds: 1500), () {
-      if (_player2Answered && _player2Waiting) {
-        _generateQuestions();
-      } else {
-        setState(() {
-          _player1Question = Provider.of<GameProvider>(context, listen: false)
-              .generateQuestion(Difficulty.easy100);
-          _player1Answered = false;
-          _player1SelectedAnswer = null;
-          _player1Waiting = false;
-        });
+      if (mounted) {
+        _generatePlayer1Question();
       }
     });
   }
@@ -96,6 +105,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
       _player2SelectedAnswer = answer;
       _player2Answered = true;
       _player2Correct = answer == _player2Question.answer;
+      _player2Waiting = true;
     });
 
     if (_player2Correct) {
@@ -106,21 +116,9 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
       }
     }
 
-    setState(() {
-      _player2Waiting = true;
-    });
-
     Future.delayed(const Duration(milliseconds: 1500), () {
-      if (_player1Answered && _player1Waiting) {
-        _generateQuestions();
-      } else {
-        setState(() {
-          _player2Question = Provider.of<GameProvider>(context, listen: false)
-              .generateQuestion(Difficulty.easy100);
-          _player2Answered = false;
-          _player2SelectedAnswer = null;
-          _player2Waiting = false;
-        });
+      if (mounted) {
+        _generatePlayer2Question();
       }
     });
   }
@@ -243,7 +241,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                 primaryColor: Colors.blue,
                 onSelectAnswer: _player1SelectAnswer,
                 gameProvider: gameProvider,
-                isWaiting: _player1Waiting,
+                isDisabled: _player1Waiting,
               ),
             ),
           ),
@@ -263,7 +261,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
               primaryColor: Colors.red,
               onSelectAnswer: _player2SelectAnswer,
               gameProvider: gameProvider,
-              isWaiting: _player2Waiting,
+              isDisabled: _player2Waiting,
             ),
           ),
         ],
@@ -282,7 +280,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
     required Color primaryColor,
     required Function(int) onSelectAnswer,
     required GameProvider gameProvider,
-    required bool isWaiting,
+    required bool isDisabled,
   }) {
     return Container(
       color: primaryColor.withOpacity(0.1),
@@ -290,7 +288,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               color: primaryColor,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -315,42 +313,51 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
               ),
             ),
             Expanded(
+              flex: 2,
               child: Container(
                 margin: const EdgeInsets.all(8),
                 child: Card(
                   elevation: 4,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     child: Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${question.num1} ${gameProvider.getOperationSymbol(question.operation)} ${question.num2} = ?',
-                              style: const TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              maxLines: 1,
-                            ),
-                          ),
-                          if (isAnswered)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: FittedBox(
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              return FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  isCorrect ? '✅ 正确！' : '❌ 答案: ${question.answer}',
+                                  '${question.num1} ${gameProvider.getOperationSymbol(question.operation)} ${question.num2} = ?',
                                   style: TextStyle(
-                                    fontSize: 18,
-                                    color: isCorrect ? Colors.green : Colors.red,
+                                    fontSize: _calculateFontSize(constraints.maxWidth, question),
                                     fontWeight: FontWeight.bold,
                                   ),
                                   maxLines: 1,
                                 ),
+                              );
+                            },
+                          ),
+                          if (isAnswered)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  return FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      isCorrect ? '✅ 正确！' : '❌ 答案: ${question.answer}',
+                                      style: TextStyle(
+                                        fontSize: constraints.maxWidth > 200 ? 18 : 14,
+                                        color: isCorrect ? Colors.green : Colors.red,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      maxLines: 1,
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                         ],
@@ -360,76 +367,95 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                 ),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.all(8),
-              child: GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  childAspectRatio: 2.5,
-                ),
-                itemCount: question.options.length,
-                itemBuilder: (context, index) {
-                  final option = question.options[index];
-                  final isSelected = selectedAnswer == option;
-                  final isCorrectAnswer = option == question.answer;
-                  final isDisabled = isAnswered || isWaiting;
+            Expanded(
+              flex: 3,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    childAspectRatio: 2.5,
+                  ),
+                  itemCount: question.options.length,
+                  itemBuilder: (context, index) {
+                    final option = question.options[index];
+                    final isSelected = selectedAnswer == option;
+                    final isCorrectAnswer = option == question.answer;
+                    final isButtonDisabled = isAnswered || isDisabled;
 
-                  Color? buttonColor;
-                  Color? textColor;
+                    Color? buttonColor;
+                    Color? textColor;
 
-                  if (isAnswered) {
-                    if (isCorrectAnswer) {
-                      buttonColor = Colors.green;
-                      textColor = Colors.white;
-                    } else if (isSelected && !isCorrect) {
-                      buttonColor = Colors.red;
-                      textColor = Colors.white;
-                    } else {
+                    if (isAnswered) {
+                      if (isCorrectAnswer) {
+                        buttonColor = Colors.green;
+                        textColor = Colors.white;
+                      } else if (isSelected && !isCorrect) {
+                        buttonColor = Colors.red;
+                        textColor = Colors.white;
+                      } else {
+                        buttonColor = Colors.grey[300];
+                        textColor = Colors.grey[600];
+                      }
+                    } else if (isDisabled) {
                       buttonColor = Colors.grey[300];
                       textColor = Colors.grey[600];
+                    } else {
+                      buttonColor = primaryColor;
+                      textColor = Colors.white;
                     }
-                  } else if (isWaiting) {
-                    buttonColor = Colors.grey[300];
-                    textColor = Colors.grey[600];
-                  } else {
-                    buttonColor = primaryColor;
-                    textColor = Colors.white;
-                  }
 
-                  return ElevatedButton(
-                    onPressed: isDisabled ? null : () => onSelectAnswer(option),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: buttonColor,
-                      disabledBackgroundColor: buttonColor,
-                      foregroundColor: textColor,
-                      disabledForegroundColor: textColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        option.toString(),
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
+                    return ElevatedButton(
+                      onPressed: isButtonDisabled ? null : () => onSelectAnswer(option),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: buttonColor,
+                        disabledBackgroundColor: buttonColor,
+                        foregroundColor: textColor,
+                        disabledForegroundColor: textColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        maxLines: 1,
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                       ),
-                    ),
-                  );
-                },
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          return FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              option.toString(),
+                              style: TextStyle(
+                                fontSize: constraints.maxWidth > 80 ? 28 : 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  double _calculateFontSize(double maxWidth, Question question) {
+    if (maxWidth < 200) {
+      return 20;
+    } else if (maxWidth < 250) {
+      return 24;
+    } else if (maxWidth < 300) {
+      return 28;
+    } else {
+      return 32;
+    }
   }
 }
