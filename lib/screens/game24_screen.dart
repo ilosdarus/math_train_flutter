@@ -16,7 +16,9 @@ class _Game24ScreenState extends State<Game24Screen> {
   bool _showResult = false;
   bool _isCorrect = false;
   String _resultMessage = '';
-  List<int> _usedNumbers = [];
+  
+  List<bool> _usedIndices = [];
+  List<String> _expressionTokens = [];
 
   @override
   void initState() {
@@ -30,43 +32,97 @@ class _Game24ScreenState extends State<Game24Screen> {
       _numbers = gameProvider.generate24Numbers();
       _expression = '';
       _showResult = false;
-      _usedNumbers = [];
+      _usedIndices = List<bool>.filled(_numbers.length, false);
+      _expressionTokens = [];
     });
   }
 
-  void _addToExpression(String value) {
+  bool _canAddNumber() {
+    if (_expressionTokens.isEmpty) return true;
+    final lastToken = _expressionTokens.last;
+    return ['+', '-', '×', '÷', '('].contains(lastToken);
+  }
+
+  bool _canAddOperator() {
+    if (_expressionTokens.isEmpty) return false;
+    final lastToken = _expressionTokens.last;
+    return RegExp(r'\d+').hasMatch(lastToken) || lastToken == ')';
+  }
+
+  bool _canAddLeftParen() {
+    if (_expressionTokens.isEmpty) return true;
+    final lastToken = _expressionTokens.last;
+    return ['+', '-', '×', '÷', '('].contains(lastToken);
+  }
+
+  bool _canAddRightParen() {
+    if (_expressionTokens.isEmpty) return false;
+    final leftParenCount = _expressionTokens.where((t) => t == '(').length;
+    final rightParenCount = _expressionTokens.where((t) => t == ')').length;
+    if (rightParenCount >= leftParenCount) return false;
+    final lastToken = _expressionTokens.last;
+    return RegExp(r'\d+').hasMatch(lastToken) || lastToken == ')';
+  }
+
+  void _addNumber(int index) {
     if (_showResult) return;
+    if (_usedIndices[index]) return;
+    if (!_canAddNumber()) return;
+
+    final num = _numbers[index].toString();
+    setState(() {
+      _usedIndices[index] = true;
+      _expressionTokens.add(num);
+      _expression = _expressionTokens.join();
+    });
+  }
+
+  void _addOperator(String op) {
+    if (_showResult) return;
+    if (!_canAddOperator()) return;
 
     setState(() {
-      if (value.length == 1 && int.tryParse(value) != null) {
-        final num = int.parse(value);
-        final availableCount = _numbers.where((n) => n == num).length;
-        final usedCount = _usedNumbers.where((n) => n == num).length;
-        
-        if (usedCount < availableCount) {
-          _usedNumbers.add(num);
-          _expression += value;
-        }
-      } else {
-        _expression += value;
-      }
+      _expressionTokens.add(op);
+      _expression = _expressionTokens.join();
+    });
+  }
+
+  void _addLeftParen() {
+    if (_showResult) return;
+    if (!_canAddLeftParen()) return;
+
+    setState(() {
+      _expressionTokens.add('(');
+      _expression = _expressionTokens.join();
+    });
+  }
+
+  void _addRightParen() {
+    if (_showResult) return;
+    if (!_canAddRightParen()) return;
+
+    setState(() {
+      _expressionTokens.add(')');
+      _expression = _expressionTokens.join();
     });
   }
 
   void _clearLast() {
     if (_showResult) return;
-    
+    if (_expressionTokens.isEmpty) return;
+
     setState(() {
-      if (_expression.isNotEmpty) {
-        final lastChar = _expression[_expression.length - 1];
-        if (int.tryParse(lastChar) != null) {
-          final num = int.parse(lastChar);
-          if (_usedNumbers.contains(num)) {
-            _usedNumbers.removeLast();
+      final lastToken = _expressionTokens.removeLast();
+      if (RegExp(r'\d+').hasMatch(lastToken)) {
+        final num = int.parse(lastToken);
+        for (int i = 0; i < _numbers.length; i++) {
+          if (_numbers[i] == num && _usedIndices[i]) {
+            _usedIndices[i] = false;
+            break;
           }
         }
-        _expression = _expression.substring(0, _expression.length - 1);
       }
+      _expression = _expressionTokens.join();
     });
   }
 
@@ -75,7 +131,8 @@ class _Game24ScreenState extends State<Game24Screen> {
     
     setState(() {
       _expression = '';
-      _usedNumbers = [];
+      _usedIndices = List<bool>.filled(_numbers.length, false);
+      _expressionTokens = [];
     });
   }
 
@@ -96,10 +153,6 @@ class _Game24ScreenState extends State<Game24Screen> {
         _resultMessage = '❌ 答案不正确，再想想吧！';
       }
     });
-  }
-
-  void _skip() {
-    _generateNewNumbers();
   }
 
   @override
@@ -133,78 +186,78 @@ class _Game24ScreenState extends State<Game24Screen> {
           child: Column(
             children: [
               Expanded(
-                flex: 3,
+                flex: 2,
                 child: Container(
-                  margin: const EdgeInsets.all(16),
+                  margin: const EdgeInsets.all(12),
                   child: Card(
                     elevation: 8,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Container(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(16),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: _numbers.map((num) {
-                              final isUsed = _usedNumbers.contains(num);
-                              return Container(
-                                width: 60,
-                                height: 60,
-                                decoration: BoxDecoration(
-                                  color: isUsed ? Colors.grey[300] : Colors.red.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(15),
-                                  border: Border.all(
-                                    color: isUsed ? Colors.grey : Colors.red,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    num.toString(),
-                                    style: TextStyle(
-                                      fontSize: 32,
-                                      fontWeight: FontWeight.bold,
-                                      color: isUsed ? Colors.grey : Colors.red,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }).toList(),
+                            children: List.generate(_numbers.length, (index) {
+                              final num = _numbers[index];
+                              final isUsed = _usedIndices[index];
+                              return _buildNumberCard(num, index, isUsed);
+                            }),
                           ),
                           Container(
-                            height: 60,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            height: 50,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
                             decoration: BoxDecoration(
                               color: Colors.grey[100],
-                              borderRadius: BorderRadius.circular(15),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Center(
-                              child: Text(
-                                _expression.isEmpty ? '请输入算式，例如: 3×(4+5-1)' : _expression,
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: _expression.isEmpty ? Colors.grey : Colors.black87,
-                                ),
-                              ),
+                              child: _expression.isEmpty
+                                  ? FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        '请输入算式，例如: 3×(4+5-1)',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          color: Colors.grey[600],
+                                        ),
+                                        maxLines: 1,
+                                      ),
+                                    )
+                                  : FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        _expression,
+                                        style: const TextStyle(
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.black87,
+                                        ),
+                                        maxLines: 1,
+                                      ),
+                                    ),
                             ),
                           ),
                           if (_showResult)
                             Container(
-                              padding: const EdgeInsets.all(16),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                               decoration: BoxDecoration(
                                 color: _isCorrect ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(15),
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Text(
-                                _resultMessage,
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: _isCorrect ? Colors.green : Colors.red,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  _resultMessage,
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: _isCorrect ? Colors.green : Colors.red,
+                                  ),
+                                  maxLines: 1,
                                 ),
                               ),
                             ),
@@ -215,99 +268,107 @@ class _Game24ScreenState extends State<Game24Screen> {
                 ),
               ),
               Expanded(
-                flex: 2,
+                flex: 3,
                 child: Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Column(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildNumberButton(_numbers[0].toString()),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildNumberButton(_numbers[1].toString()),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildNumberButton(_numbers[2].toString()),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildNumberButton(_numbers[3].toString()),
-                          ),
-                        ],
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildNumberButton(_numbers[0].toString(), 0),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildNumberButton(_numbers[1].toString(), 1),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildNumberButton(_numbers[2].toString(), 2),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildNumberButton(_numbers[3].toString(), 3),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildOperatorButton('+'),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildOperatorButton('-'),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildOperatorButton('×'),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildOperatorButton('÷'),
-                          ),
-                        ],
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildOperatorButton('+'),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildOperatorButton('-'),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildOperatorButton('×'),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildOperatorButton('÷'),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildOperatorButton('('),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildOperatorButton(')'),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            flex: 2,
-                            child: _buildActionButton(
-                              '删除',
-                              Colors.orange,
-                              _clearLast,
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildParenButton('('),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildParenButton(')'),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: _buildActionButton(
+                                '删除',
+                                Colors.orange,
+                                _clearLast,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildActionButton(
-                              '清空',
-                              Colors.grey,
-                              _clearAll,
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildActionButton(
+                                '清空',
+                                Colors.grey,
+                                _clearAll,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildActionButton(
-                              '跳过',
-                              Colors.blue,
-                              _skip,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildActionButton(
+                                '跳过',
+                                Colors.blue,
+                                _generateNewNumbers,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            flex: 2,
-                            child: _buildActionButton(
-                              _showResult ? '下一题' : '提交',
-                              _showResult ? Colors.green : Colors.red,
-                              _showResult ? _generateNewNumbers : _checkAnswer,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: _buildActionButton(
+                                _showResult ? '下一题' : '提交',
+                                _showResult ? Colors.green : Colors.red,
+                                _showResult ? _generateNewNumbers : _checkAnswer,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -320,52 +381,124 @@ class _Game24ScreenState extends State<Game24Screen> {
     );
   }
 
-  Widget _buildNumberButton(String value) {
-    final num = int.parse(value);
-    final isUsed = _usedNumbers.where((n) => n == num).length >= 
-                   _numbers.where((n) => n == num).length;
+  Widget _buildNumberCard(int num, int index, bool isUsed) {
+    return GestureDetector(
+      onTap: isUsed || _showResult ? null : () => _addNumber(index),
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          color: isUsed ? Colors.grey[300] : Colors.red.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isUsed ? Colors.grey : Colors.red,
+            width: 2,
+          ),
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              num.toString(),
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: isUsed ? Colors.grey : Colors.red,
+              ),
+              maxLines: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNumberButton(String value, int index) {
+    final isUsed = _usedIndices[index];
+    final canAdd = _canAddNumber();
+    final isDisabled = isUsed || _showResult || !canAdd;
 
     return ElevatedButton(
-      onPressed: isUsed || _showResult ? null : () => _addToExpression(value),
+      onPressed: isDisabled ? null : () => _addNumber(index),
       style: ElevatedButton.styleFrom(
         backgroundColor: isUsed ? Colors.grey[300] : Colors.white,
         disabledBackgroundColor: Colors.grey[300],
         foregroundColor: isUsed ? Colors.grey : Colors.black87,
         disabledForegroundColor: Colors.grey,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(8),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(12),
         ),
         elevation: 4,
       ),
-      child: Text(
-        value,
-        style: const TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.bold,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          value,
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+          ),
+          maxLines: 1,
         ),
       ),
     );
   }
 
   Widget _buildOperatorButton(String value) {
+    final canAdd = _canAddOperator();
+    final isDisabled = _showResult || !canAdd;
+
     return ElevatedButton(
-      onPressed: _showResult ? null : () => _addToExpression(value),
+      onPressed: isDisabled ? null : () => _addOperator(value),
       style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.blue[100],
+        backgroundColor: isDisabled ? Colors.grey[300] : Colors.blue[100],
         disabledBackgroundColor: Colors.grey[300],
-        foregroundColor: Colors.blue,
+        foregroundColor: isDisabled ? Colors.grey : Colors.blue,
         disabledForegroundColor: Colors.grey,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(8),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(12),
         ),
         elevation: 4,
       ),
       child: Text(
         value,
         style: const TextStyle(
-          fontSize: 28,
+          fontSize: 32,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildParenButton(String value) {
+    final canAdd = value == '(' ? _canAddLeftParen() : _canAddRightParen();
+    final isDisabled = _showResult || !canAdd;
+
+    return ElevatedButton(
+      onPressed: isDisabled ? null : () {
+        if (value == '(') {
+          _addLeftParen();
+        } else {
+          _addRightParen();
+        }
+      },
+      style: ElevatedButton.styleFrom(
+        backgroundColor: isDisabled ? Colors.grey[300] : Colors.blue[100],
+        disabledBackgroundColor: Colors.grey[300],
+        foregroundColor: isDisabled ? Colors.grey : Colors.blue,
+        disabledForegroundColor: Colors.grey,
+        padding: const EdgeInsets.all(8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        elevation: 4,
+      ),
+      child: Text(
+        value,
+        style: const TextStyle(
+          fontSize: 32,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -378,17 +511,21 @@ class _Game24ScreenState extends State<Game24Screen> {
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
         foregroundColor: Colors.white,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(8),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(12),
         ),
         elevation: 4,
       ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+          maxLines: 1,
         ),
       ),
     );

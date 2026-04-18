@@ -29,6 +29,9 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
   
   bool _gameOver = false;
   String? _winner;
+  
+  bool _player1Waiting = false;
+  bool _player2Waiting = false;
 
   @override
   void initState() {
@@ -45,11 +48,13 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
       _player2Answered = false;
       _player1SelectedAnswer = null;
       _player2SelectedAnswer = null;
+      _player1Waiting = false;
+      _player2Waiting = false;
     });
   }
 
   void _player1SelectAnswer(int answer) {
-    if (_player1Answered || _gameOver) return;
+    if (_player1Answered || _gameOver || _player1Waiting) return;
 
     setState(() {
       _player1SelectedAnswer = answer;
@@ -65,8 +70,12 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
       }
     }
 
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (_player2Answered) {
+    setState(() {
+      _player1Waiting = true;
+    });
+
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (_player2Answered && _player2Waiting) {
         _generateQuestions();
       } else {
         setState(() {
@@ -74,13 +83,14 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
               .generateQuestion(Difficulty.easy100);
           _player1Answered = false;
           _player1SelectedAnswer = null;
+          _player1Waiting = false;
         });
       }
     });
   }
 
   void _player2SelectAnswer(int answer) {
-    if (_player2Answered || _gameOver) return;
+    if (_player2Answered || _gameOver || _player2Waiting) return;
 
     setState(() {
       _player2SelectedAnswer = answer;
@@ -96,8 +106,12 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
       }
     }
 
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (_player1Answered) {
+    setState(() {
+      _player2Waiting = true;
+    });
+
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (_player1Answered && _player1Waiting) {
         _generateQuestions();
       } else {
         setState(() {
@@ -105,6 +119,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
               .generateQuestion(Difficulty.easy100);
           _player2Answered = false;
           _player2SelectedAnswer = null;
+          _player2Waiting = false;
         });
       }
     });
@@ -228,6 +243,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                 primaryColor: Colors.blue,
                 onSelectAnswer: _player1SelectAnswer,
                 gameProvider: gameProvider,
+                isWaiting: _player1Waiting,
               ),
             ),
           ),
@@ -247,6 +263,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
               primaryColor: Colors.red,
               onSelectAnswer: _player2SelectAnswer,
               gameProvider: gameProvider,
+              isWaiting: _player2Waiting,
             ),
           ),
         ],
@@ -265,6 +282,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
     required Color primaryColor,
     required Function(int) onSelectAnswer,
     required GameProvider gameProvider,
+    required bool isWaiting,
   }) {
     return Container(
       color: primaryColor.withOpacity(0.1),
@@ -272,7 +290,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               color: primaryColor,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -280,7 +298,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                   Text(
                     playerName,
                     style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
@@ -288,7 +306,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                   Text(
                     '$score/$_winScore',
                     style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
@@ -302,26 +320,36 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                 child: Card(
                   elevation: 4,
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                     child: Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            '${question.num1} ${gameProvider.getOperationSymbol(question.operation)} ${question.num2} = ?',
-                            style: const TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${question.num1} ${gameProvider.getOperationSymbol(question.operation)} ${question.num2} = ?',
+                              style: const TextStyle(
+                                fontSize: 32,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
                             ),
                           ),
                           if (isAnswered)
                             Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: Text(
-                                isCorrect ? '✅' : '❌ 答案: ${question.answer}',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  color: isCorrect ? Colors.green : Colors.red,
+                              padding: const EdgeInsets.only(top: 8),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  isCorrect ? '✅ 正确！' : '❌ 答案: ${question.answer}',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    color: isCorrect ? Colors.green : Colors.red,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 1,
                                 ),
                               ),
                             ),
@@ -348,6 +376,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                   final option = question.options[index];
                   final isSelected = selectedAnswer == option;
                   final isCorrectAnswer = option == question.answer;
+                  final isDisabled = isAnswered || isWaiting;
 
                   Color? buttonColor;
                   Color? textColor;
@@ -363,13 +392,16 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                       buttonColor = Colors.grey[300];
                       textColor = Colors.grey[600];
                     }
+                  } else if (isWaiting) {
+                    buttonColor = Colors.grey[300];
+                    textColor = Colors.grey[600];
                   } else {
                     buttonColor = primaryColor;
                     textColor = Colors.white;
                   }
 
                   return ElevatedButton(
-                    onPressed: isAnswered ? null : () => onSelectAnswer(option),
+                    onPressed: isDisabled ? null : () => onSelectAnswer(option),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: buttonColor,
                       disabledBackgroundColor: buttonColor,
@@ -378,12 +410,17 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
                     ),
-                    child: Text(
-                      option.toString(),
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        option.toString(),
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
                       ),
                     ),
                   );
