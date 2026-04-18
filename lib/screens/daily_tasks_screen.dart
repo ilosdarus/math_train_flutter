@@ -75,18 +75,10 @@ class DailyTasksScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      RichText(
-                        text: TextSpan(
-                          text: task.title,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: isCompleted ? Colors.green : Colors.black87,
-                            decoration: isCompleted ? TextDecoration.lineThrough : null,
-                            decorationColor: isCompleted ? Colors.green : Colors.black87,
-                            decorationThickness: 2,
-                          ),
-                        ),
+                      _buildStrikethroughText(
+                        task.title,
+                        isCompleted: isCompleted,
+                        color: isCompleted ? Colors.green : Colors.black87,
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -172,6 +164,45 @@ class DailyTasksScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildStrikethroughText(String text, {required bool isCompleted, required Color color}) {
+    if (!isCompleted) {
+      return Text(
+        text,
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      );
+    }
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: Container(
+              height: 2,
+              color: color,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
