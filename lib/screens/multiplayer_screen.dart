@@ -246,8 +246,8 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
             ),
           ),
           Container(
-            height: 4,
-            color: Colors.grey[300],
+            height: 3,
+            color: Colors.grey[400],
           ),
           Expanded(
             child: _buildPlayerArea(
@@ -283,43 +283,56 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
     required bool isDisabled,
   }) {
     return Container(
-      color: primaryColor.withOpacity(0.1),
+      color: primaryColor.withOpacity(0.05),
       child: SafeArea(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               color: primaryColor,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    playerName,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      playerName,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
                     ),
                   ),
-                  Text(
-                    '$score/$_winScore',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$score/$_winScore',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
                     ),
                   ),
                 ],
               ),
             ),
             Expanded(
-              flex: 2,
+              flex: 3,
               child: Container(
-                margin: const EdgeInsets.all(8),
+                margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 child: Card(
-                  elevation: 4,
+                  elevation: 2,
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                     child: Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -331,8 +344,8 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                                 fit: BoxFit.scaleDown,
                                 child: Text(
                                   '${question.num1} ${gameProvider.getOperationSymbol(question.operation)} ${question.num2} = ?',
-                                  style: TextStyle(
-                                    fontSize: _calculateFontSize(constraints.maxWidth, question),
+                                  style: const TextStyle(
+                                    fontSize: 22,
                                     fontWeight: FontWeight.bold,
                                   ),
                                   maxLines: 1,
@@ -342,7 +355,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                           ),
                           if (isAnswered)
                             Padding(
-                              padding: const EdgeInsets.only(top: 8),
+                              padding: const EdgeInsets.only(top: 4),
                               child: LayoutBuilder(
                                 builder: (context, constraints) {
                                   return FittedBox(
@@ -350,7 +363,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                                     child: Text(
                                       isCorrect ? '✅ 正确！' : '❌ 答案: ${question.answer}',
                                       style: TextStyle(
-                                        fontSize: constraints.maxWidth > 200 ? 18 : 14,
+                                        fontSize: 14,
                                         color: isCorrect ? Colors.green : Colors.red,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -368,17 +381,17 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
               ),
             ),
             Expanded(
-              flex: 3,
+              flex: 4,
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 child: GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    childAspectRatio: 2.5,
+                    crossAxisSpacing: 6,
+                    mainAxisSpacing: 6,
+                    childAspectRatio: 3.0,
                   ),
                   itemCount: question.options.length,
                   itemBuilder: (context, index) {
@@ -417,24 +430,21 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                         foregroundColor: textColor,
                         disabledForegroundColor: textColor,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          return FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              option.toString(),
-                              style: TextStyle(
-                                fontSize: constraints.maxWidth > 80 ? 28 : 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              maxLines: 1,
-                            ),
-                          );
-                        },
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          option.toString(),
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          maxLines: 1,
+                        ),
                       ),
                     );
                   },
@@ -445,17 +455,5 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
         ),
       ),
     );
-  }
-
-  double _calculateFontSize(double maxWidth, Question question) {
-    if (maxWidth < 200) {
-      return 20;
-    } else if (maxWidth < 250) {
-      return 24;
-    } else if (maxWidth < 300) {
-      return 28;
-    } else {
-      return 32;
-    }
   }
 }
